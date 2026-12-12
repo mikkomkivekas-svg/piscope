@@ -17,7 +17,8 @@ A small PyQt5/pyqtgraph "oscilloscope" for a Raspberry Pi Zero 2 W. It measures
   level, hysteresis and scale factor. **A trace that is off is not read**, so the
   remaining traces get the whole sample rate.
 - Continuous mode (rolling or edge-locked display, running statistics) and
-  single-shot mode (pre-trigger, selectable trigger source, Force trigger).
+  single-shot mode (pre-trigger, selectable trigger source, rising / falling /
+  either-edge trigger independent of pulse polarity, Force trigger).
 - Overlay or separate plots, a pulse "logic lane" per trace, draggable level lines.
 - Hover crosshair with dashed lines and values. The horizontal line snaps to the
   trace selected in the statistics tabs (free cursor on *Summary*).

@@ -503,6 +503,7 @@ class PulseDetector:
         self.last_start = None
         self.dt_nom = None
         self.rise_times = []
+        self.end_times = []
 
     def _cross(self, T, V, i, rising, L):
         k = i
@@ -520,7 +521,8 @@ class PulseDetector:
         return float(t0 + frac * (t1 - t0)), bool(flag)
 
     def process(self, t, v):
-        self.rise_times = []
+        self.rise_times = []          # pulse-start edges (rising for positive polarity)
+        self.end_times = []           # pulse-end edges
         t = np.asarray(t, dtype=float)
         if t.size == 0:
             return []
@@ -554,8 +556,11 @@ class PulseDetector:
                 tc, fl = self._cross(T, V, i, True, L)
                 self.start, self.start_flag, self.peak, seg = tc, fl, -np.inf, i
                 self.rise_times.append(tc)
-            elif self.start is not None:
+            else:
                 tc, fl = self._cross(T, V, i, False, L)
+                self.end_times.append(tc)
+                if self.start is None:
+                    continue
                 pk = max(self.peak, float(V[seg:i].max()) if i > seg else -np.inf)
                 width = tc - self.start
                 if width >= self.min_width:
@@ -606,6 +611,7 @@ class Trace:
         self.blocks = deque()
         self.recent = deque(maxlen=50_000)
         self.rise_log = deque(maxlen=4000)
+        self.end_log = deque(maxlen=4000)
         self.wstats, self.pstats = RunningStats(), RunningStats()
         self.nflag = 0
         self.det = PulseDetector()
@@ -613,6 +619,7 @@ class Trace:
     def clear_data(self):
         self.blocks.clear()
         self.rise_log.clear()
+        self.end_log.clear()
 
     def clear_stats(self):
         self.recent.clear()
@@ -882,8 +889,15 @@ class MainWindow(QtWidgets.QMainWindow):
         for k in range(MAX_TRACES):
             self.cb_src.addItem(f"T{k + 1}", k)
         f.addRow("Trigger source", self.cb_src)
+        self.cb_edge = QtWidgets.QComboBox()
+        self.cb_edge.addItem("Rising  ↑", "rise")
+        self.cb_edge.addItem("Falling  ↓", "fall")
+        self.cb_edge.addItem("Either  ↕", "both")
+        self.cb_edge.setToolTip("Signal edge that triggers, at the source trace's level and hysteresis.\n"
+                                "Independent of the trace's pulse polarity.")
+        f.addRow("Trigger edge", self.cb_edge)
         v.addLayout(f)
-        self.ck_lock = QtWidgets.QCheckBox("Lock display to last edge of trigger source")
+        self.ck_lock = QtWidgets.QCheckBox("Lock display to last trigger edge")
         self.ck_lock.setChecked(True)
         v.addWidget(self.ck_lock)
         pl.addWidget(g)
@@ -1120,6 +1134,17 @@ class MainWindow(QtWidgets.QMainWindow):
         k = self.cb_src.currentData()
         return k if k in self.active else (self.active[0] if self.active else 0)
 
+    def _trig_edges(self, k, starts, ends):
+        """Pick trigger edges for trace k from its pulse-start/-end edge times."""
+        pos = self.tw[k]["pol"].currentData() > 0
+        rising, falling = (starts, ends) if pos else (ends, starts)
+        mode = self.cb_edge.currentData()
+        if mode == "rise":
+            return list(rising)
+        if mode == "fall":
+            return list(falling)
+        return sorted(list(rising) + list(falling))
+
     def _new_detector(self, k):
         t = self.tw[k]
         return PulseDetector(t["lvl"].value(), t["hys"].value(), t["pol"].currentData(),
@@ -1320,8 +1345,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 tr.blocks.popleft()
             pulses = tr.det.process(tk, vk)
             tr.rise_log.extend(tr.det.rise_times)
+            tr.end_log.extend(tr.det.end_times)
             if k == src:
-                src_rises = tr.det.rise_times
+                src_rises = self._trig_edges(k, tr.det.rise_times, tr.det.end_times)
             if not single:
                 tr.add_pulses(pulses)
                 if pulses:
@@ -1410,7 +1436,8 @@ class MainWindow(QtWidgets.QMainWindow):
             tref = None
             if not self._single() and self.ck_lock.isChecked():
                 post = W * (1 - pf)
-                for r in reversed(self.traces[self._src()].rise_log):
+                trs = self.traces[self._src()]
+                for r in reversed(self._trig_edges(self._src(), trs.rise_log, trs.end_log)):
                     if r + post <= tl:
                         tref = r
                         break

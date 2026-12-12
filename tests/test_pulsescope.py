@@ -60,6 +60,14 @@ def test_detector_negative_polarity():
     assert got[:, 4].mean() < -1.9
 
 
+def test_edge_times_for_trigger():
+    t, v, starts, widths, _ = _pulse_train()
+    det = ps.PulseDetector(1.0, 0.1)
+    det.process(t, v)
+    assert np.abs(np.array(det.rise_times) - starts).max() < 20e-6
+    assert np.abs(np.array(det.end_times) - (starts + widths)).max() < 20e-6
+
+
 def test_gap_flag():
     t, v, starts, _, _ = _pulse_train()
     keep = np.ones(t.size, bool)
