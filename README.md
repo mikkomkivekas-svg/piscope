@@ -41,28 +41,117 @@ one after another (round robin), not simultaneously.
 
 These are estimates; the status bar shows the measured rate.
 
-## Install (Raspberry Pi OS Bookworm)
+## Install on the Raspberry Pi (Raspberry Pi OS Bookworm, desktop)
+
+**1. Get the code**
+
+```bash
+sudo apt update
+sudo apt install -y git
+git clone https://github.com/mikkomkivekas-svg/piscope.git
+cd piscope
+```
+
+**2. Install the dependencies** (system packages; no virtual environment needed)
+
+```bash
+sudo apt install -y python3-numpy python3-pyqt5 python3-pyqtgraph \
+                    python3-lgpio python3-smbus2 i2c-tools
+```
+
+If `python3-smbus2` is not found: `pip install --break-system-packages smbus2`
+
+| Package | Used for |
+|---|---|
+| numpy | data handling and pulse detection |
+| PyQt5, pyqtgraph | GUI and plots |
+| smbus2 | ADS1115 over I2C |
+| lgpio | ADS1115 ALERT/RDY pin (optional) |
+| i2c-tools | `i2cdetect` for checking the wiring (optional) |
+
+The MCP3008/MCP3208 needs no extra package: it talks to `/dev/spidev*` directly.
+
+**3. Enable I2C and SPI**
 
 ```bash
 sudo raspi-config nonint do_i2c 0
 sudo raspi-config nonint do_spi 0
-sudo apt install python3-numpy python3-pyqt5 python3-pyqtgraph python3-lgpio python3-smbus2
-# if python3-smbus2 is not available:  pip install --break-system-packages smbus2
 ```
 
-For the ADS1115, raise the I2C clock: add `dtparam=i2c_arm_baudrate=400000` to
-`/boot/firmware/config.txt` and reboot.
+For the ADS1115, raise the I2C clock from 100 kHz to 400 kHz by adding this line
+to `/boot/firmware/config.txt`:
+
+```
+dtparam=i2c_arm_baudrate=400000
+```
+
+Then reboot: `sudo reboot`
+
+**4. Check the hardware is visible**
+
+```bash
+ls /dev/i2c-1 /dev/spidev0.*     # both should exist
+i2cdetect -y 1                   # ADS1115 shows up as 48 (or 49/4a/4b)
+groups                           # your user should be in i2c, spi and gpio
+```
+
+If your user is missing from a group: `sudo usermod -aG i2c,spi,gpio $USER`, then log out and back in.
 
 ## Run
 
+On the Pi's own desktop (monitor attached), open a terminal in the `piscope` folder:
+
 ```bash
-python3 pulsescope.py                    # ADS1115, window maximised
-python3 pulsescope.py --adc MCP3008
-python3 pulsescope.py --adc SIM --run    # simulator, starts immediately
-python3 pulsescope.py --windowed
+python3 pulsescope.py                    # ADS1115 (default), window maximised
+python3 pulsescope.py --adc MCP3008      # MCP3008 on SPI0 CE0
+python3 pulsescope.py --adc MCP3208
+python3 pulsescope.py --adc SIM --run    # simulator, starts acquiring immediately
+python3 pulsescope.py --windowed         # normal-size window instead of maximised
+python3 pulsescope.py --help
 ```
 
+The converter, inputs and everything else can also be changed in the GUI.
 Space = Run/Stop (continuous) or Arm/Cancel (single shot).
+
+**Starting it over SSH** with the GUI shown on the Pi's monitor:
+
+```bash
+DISPLAY=:0 python3 pulsescope.py         # X11 / XWayland session
+```
+
+If Qt cannot open the display on a Wayland desktop, try
+`QT_QPA_PLATFORM=xcb DISPLAY=:0 python3 pulsescope.py`.
+
+**Desktop shortcut (optional):** create `~/Desktop/piscope.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=PiScope
+Exec=python3 /home/pi/piscope/pulsescope.py
+Terminal=false
+```
+
+Change `/home/pi` to your home folder.
+
+## Try it on a PC (simulator only)
+
+Works on Linux, macOS or Windows with Python 3.9 or newer:
+
+```bash
+git clone https://github.com/mikkomkivekas-svg/piscope.git
+cd piscope
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python pulsescope.py --adc SIM --run --windowed
+```
+
+## Update
+
+```bash
+cd piscope && git pull
+```
 
 ## Hardware notes
 - **MCP3008 at 3.3 V** (from the Pi's 3.3 V pin is fine). Do not power it from
@@ -79,5 +168,6 @@ Space = Run/Stop (continuous) or Arm/Cancel (single shot).
 ## Tests
 
 ```bash
+pip install pytest   # or: sudo apt install python3-pytest
 python3 -m pytest tests/      # no hardware needed
 ```

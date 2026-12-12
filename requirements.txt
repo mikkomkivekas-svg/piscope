@@ -1,0 +1,8 @@
+# GUI and analysis (all platforms)
+numpy>=1.21
+PyQt5>=5.15
+pyqtgraph>=0.12.2
+
+# Raspberry Pi hardware access (only needed on the Pi)
+smbus2>=0.4 ; sys_platform == "linux"
+lgpio>=0.2 ; sys_platform == "linux" and platform_machine in "aarch64 armv7l"
