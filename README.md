@@ -49,7 +49,7 @@ These are estimates; the status bar shows the measured rate.
 ```bash
 sudo apt update
 sudo apt install -y git
-git clone https://github.com/mikkomkivekas-svg/piscope.git
+git clone https://github.com/pullissx/piscope.git
 cd piscope
 ```
 
@@ -140,7 +140,7 @@ Change `/home/pi` to your home folder.
 Works on Linux, macOS or Windows with Python 3.9 or newer:
 
 ```bash
-git clone https://github.com/mikkomkivekas-svg/piscope.git
+git clone https://github.com/pullissx/piscope.git
 cd piscope
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
